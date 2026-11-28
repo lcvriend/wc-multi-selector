@@ -390,7 +390,18 @@ input[type="checkbox"] + label:before,
     display: grid;
     padding: .1em;
 
+    /* the text truncates, not the label: the checkbox scales on hover */
     > label {
+        display: flex;
+        align-items: baseline;
+        min-width: 0;
+    }
+
+    > label:before {
+        flex-shrink: 0;
+    }
+
+    > label > span {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1245,7 +1256,7 @@ class HTMLBuilder {
             name="${itemID}"
             value="${item.value}"
             ${item.selected ? "checked" : ""}>
-        <label for="${itemID}">${item.label}</label>`
+        <label for="${itemID}"><span part="option-label">${item.label}</span></label>`
 
         return `<div
             data-role="option"
@@ -2057,7 +2068,7 @@ class LabelTipHandler {
 
     // The element that clips the label text: a group's name, an option's label
     clipOf(row) {
-        return row.querySelector(":scope > .checkbox-wrapper > label > span, :scope > label")
+        return row.querySelector(":scope > .checkbox-wrapper > label > span, :scope > label > span")
     }
 
     show(row) {

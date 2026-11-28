@@ -176,6 +176,7 @@ Available parts:
 - `options` - Options container
 - `group-label` - Name of a group (unstyled by default)
 - `group-count` - Option count of a group
+- `option-label` - Label text of an option (unstyled by default)
 - `label-tip` - Full label shown when a label is truncated
 
 ## Form Integration
