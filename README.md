@@ -97,7 +97,7 @@ The component automatically converts simpler formats:
 | Property         | Type   | Description |
 |------------------|--------|-------------|
 | `data`           | Array  | Get/set the options data |
-| `selectedValues` | Array  | Array of currently selected values |
+| `selectedValues` | Array  | Array of currently selected values; setting it replaces the selection of the options (groups follow) without firing `change` |
 | `selectedLabels` | Array  | Array of currently selected labels |
 | `settings`       | Object | Component configuration options |
 
