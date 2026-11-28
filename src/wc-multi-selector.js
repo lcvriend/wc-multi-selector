@@ -1112,6 +1112,7 @@ class Renderer {
         let html = this.htmlBuilder.buildHTML(this.ms.data)
         this.optionsContainer.innerHTML += html
         this.ms.checkboxHandler.setAllGroupStates()
+        this.ms.searchHandler.renderValuesOnly()
         this.renderSelected()
         this.ms.getElement("dropdown").addEventListener("toggle", this.ms.handlePopoverToggle)
     }
@@ -1120,6 +1121,7 @@ class Renderer {
         this.ms.shadowRoot.adoptedStyleSheets = [componentSheet]
         this.ms.shadowRoot.innerHTML = createTemplate(this.ms.settings).trim()
         this.ms.getElement("display").innerHTML = `<span>${this.ms.settings.labels.empty}</span>`
+        this.ms.searchHandler.renderValuesOnly()
         this.ms.getElement("dropdown").addEventListener("toggle", this.ms.handlePopoverToggle)
     }
 
@@ -1462,9 +1464,14 @@ class SearchHandler {
         this.searchbox.placeholder = this.ms.settings.labels.filter.placeholder
     }
 
+    // The mode outlives the button, which every render rebuilds
+    renderValuesOnly() {
+        this.toggleValuesButton.classList.toggle("active", this.valuesOnlyMode)
+    }
+
     handleToggleValuesOnly() {
         this.valuesOnlyMode = !this.valuesOnlyMode
-        this.toggleValuesButton.classList.toggle("active", this.valuesOnlyMode)
+        this.renderValuesOnly()
         if (this.searchbox.value !== "") {
             this.filterData(this.firstGroup, this.matchPhrase)
             this.updateStateAfterFilter()
