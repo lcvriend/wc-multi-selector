@@ -344,16 +344,8 @@ componentSheet.replaceSync(`
     flex-shrink: 0;
 }
 
-[data-role="group"] > summary > label > span {
-    font-weight: bold;
-    font-variant: small-caps;
-}
-
-[data-role="group"] > summary > label > code {
+[data-role="group"] > summary > .checkbox-wrapper > label > code {
     user-select: none;
-    font-size: .65em;
-    margin-left: .5em;
-    vertical-align: middle;
 }
 
 [data-role="group"] > summary:after {
@@ -1263,7 +1255,7 @@ class HTMLBuilder {
 
     buildGroupHTML(item, itemID, depth) {
         const childCount = this.countCheckboxes(item.children)
-        const label = `<span>${item.label}</span><code data-role="group-count" data-total="${childCount}">[${childCount}]</code>`
+        const label = `<span part="group-label">${item.label}</span><code part="group-count" data-role="group-count" data-total="${childCount}">[${childCount}]</code>`
 
         const input = `<span class="checkbox-wrapper">
             <input

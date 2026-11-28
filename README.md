@@ -137,6 +137,7 @@ The component uses CSS custom properties for theming:
 ```css
 multi-selector {
     /* Layout */
+    --ms-min-width: 18rem;
     --ms-height: calc(2rem + var(--ms-padding-block));
     --ms-max-height: 60vh;
     --ms-padding-block: .25em;
@@ -173,6 +174,9 @@ Available parts:
 - `dropdown` - Dropdown content area
 - `filter` - Search section
 - `options` - Options container
+- `group-label` - Name of a group (unstyled by default)
+- `group-count` - Option count of a group
+- `label-tip` - Full label shown when a label is truncated
 
 ## Form Integration
 
