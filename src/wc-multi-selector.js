@@ -365,14 +365,13 @@ componentSheet.replaceSync(`
     padding-left: .75rem;
 }
 
-/* Checkbox scaling - when hovering the wrapper */
-[data-role="option"]:hover input[type="checkbox"] + label:before,
-.checkbox-wrapper:hover input[type="checkbox"] + label:before {
+/* Checkbox scaling - when hovering the label, which a click checks */
+input[type="checkbox"] + label:hover:before {
     transform: scale(1.25);
 }
 
-/* Plus/minus scaling - when hovering summary but NOT the checkbox wrapper */
-[data-role="group"] > summary:hover:not(:has(.checkbox-wrapper:hover)):after {
+/* Plus/minus scaling - when hovering the rest of the summary, which a click folds */
+[data-role="group"] > summary:hover:not(:has(label:hover)):after {
     transform: scale(1.25);
 }
 
