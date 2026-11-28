@@ -11,7 +11,7 @@ componentSheet.replaceSync(`
     height: var(--ms-height);
     color: var(--ms-text-color);
     border-radius: var(--ms-border-radius);
-    min-width: 140px;
+    min-width: var(--ms-min-width, 18rem);
     container-type: inline-size;
     container-name: host;
 }
@@ -314,7 +314,8 @@ componentSheet.replaceSync(`
 
 [data-role="group"] > summary {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .5em;
     padding: .15em;
     align-items: center;
     cursor: pointer;
@@ -324,8 +325,23 @@ componentSheet.replaceSync(`
     border-radius: var(--ms-border-radius);
 }
 
-[data-role="group"] > summary > label {
-    display: inline;
+/* the name truncates; checkbox and count stay in view */
+[data-role="group"] > summary > .checkbox-wrapper,
+[data-role="group"] > summary > .checkbox-wrapper > label {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+}
+
+[data-role="group"] > summary > .checkbox-wrapper > label > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-role="group"] > summary > .checkbox-wrapper > label:before,
+[data-role="group"] > summary > .checkbox-wrapper > label > code {
+    flex-shrink: 0;
 }
 
 [data-role="group"] > summary > label > span {
@@ -535,6 +551,28 @@ code {
 .tooltip-group-header {
     font-weight: bold;
 }
+
+/* ==========================================================================
+   LABEL TIP
+   ========================================================================== */
+
+.label-tip {
+    position-anchor: --ms-label-tip;
+    position: fixed;
+    top: calc(anchor(bottom) + 0.125rem);
+    left: anchor(left);
+    position-try-fallbacks: flip-block, flip-inline;
+    position-visibility: anchors-visible;
+    max-width: anchor-size(--ms-trigger width);
+    margin: 0;
+    padding: 0.125rem 0.375rem;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: var(--ms-border-radius);
+    background-color: var(--ms-dropdown-background);
+    color: inherit;
+    font: inherit;
+    pointer-events: none;
+}
 `)
 
 
@@ -583,6 +621,7 @@ function createTemplate(options) {
     <div part="options" class="options"></div>
 </div>
 <div id="tooltip" part="tooltip" popover="manual" class="tooltip"></div>
+<div id="label-tip" part="label-tip" popover="manual" class="label-tip" aria-hidden="true"></div>
     `
 }
 
@@ -630,6 +669,7 @@ class MultiSelector extends HTMLElement {
         this.foldingHandler = new FoldingHandler(this)
         this.navigationHandler = new NavigationHandler(this)
         this.tooltipHandler = new TooltipHandler(this)
+        this.labelTipHandler = new LabelTipHandler(this)
 
         this.handlePopoverToggle = this.handlePopoverToggle.bind(this)
         this.handleExternalScroll = this.handleExternalScroll.bind(this)
@@ -659,6 +699,7 @@ class MultiSelector extends HTMLElement {
         this.foldingHandler.addListener()
         this.navigationHandler.addListener()
         this.tooltipHandler.addListener()
+        this.labelTipHandler.addListener()
 
         if (this.hasAttribute("disabled")) {
             this.getElement("trigger").disabled = true
@@ -866,6 +907,9 @@ class MultiSelector extends HTMLElement {
             case "tooltip":
                 query = "#tooltip"
                 break
+            case "label-tip":
+                query = "#label-tip"
+                break
             default:
                 console.warn(`Unexpected value passed to getElement: ${name}`)
                 return null
@@ -993,6 +1037,7 @@ class MultiSelector extends HTMLElement {
             this.dispatchEvent(new Event('ms-open', { bubbles: true, composed: true }))
         } else {
             this.removeAttribute("open")
+            this.labelTipHandler.hide()
             window.removeEventListener("scroll", this.handleExternalScroll, true)
             this.onClose()
         }
@@ -1961,7 +2006,7 @@ class TooltipHandler {
         if (this.isOpen) this.tooltip.hidePopover()
     }
 
-    handleMouseOver() {
+    handleMouseOver(event) {
         if (!event.target.closest(".trigger-bar")) return
         if (event.relatedTarget?.closest(".trigger-bar")) return
         if (this.ms.getElement("dropdown").matches(":popover-open")) return
@@ -1969,9 +2014,95 @@ class TooltipHandler {
         this._timer = setTimeout(() => this.show(), this._delay)
     }
 
-    handleMouseOut() {
+    handleMouseOut(event) {
         if (!event.target.closest(".trigger-bar")) return
         if (event.relatedTarget?.closest(".trigger-bar")) return
+        this.hide()
+    }
+}
+
+// region label tip
+class LabelTipHandler {
+    constructor(multiselector) {
+        this.ms = multiselector
+        this._delay = 400
+        this._timer = null
+        this._anchor = null
+        this.handleMouseOver = this.handleMouseOver.bind(this)
+        this.handleMouseOut = this.handleMouseOut.bind(this)
+        this.handleFocusIn = this.handleFocusIn.bind(this)
+        this.handleFocusOut = this.handleFocusOut.bind(this)
+        this.handleInput = this.handleInput.bind(this)
+    }
+
+    get tip() {
+        return this.ms.getElement("label-tip")
+    }
+
+    get isOpen() {
+        return this.tip?.matches(":popover-open")
+    }
+
+    addListener() {
+        this.ms.shadowRoot.addEventListener("mouseover", this.handleMouseOver)
+        this.ms.shadowRoot.addEventListener("mouseout", this.handleMouseOut)
+        this.ms.shadowRoot.addEventListener("focusin", this.handleFocusIn)
+        this.ms.shadowRoot.addEventListener("focusout", this.handleFocusOut)
+        this.ms.shadowRoot.addEventListener("input", this.handleInput)
+    }
+
+    // A row is a group's summary or an option, the unit a tip belongs to
+    rowOf(element) {
+        return element?.closest?.(`[data-role="group"] > summary, [data-role="option"]`) ?? null
+    }
+
+    // The element that clips the label text: a group's name, an option's label
+    clipOf(row) {
+        return row.querySelector(":scope > .checkbox-wrapper > label > span, :scope > label")
+    }
+
+    show(row) {
+        const clip = this.clipOf(row)
+        if (!clip || clip.scrollWidth <= clip.clientWidth) return
+        this.hide()
+        this.tip.textContent = clip.textContent.trim()
+        clip.style.setProperty("anchor-name", "--ms-label-tip")
+        this._anchor = clip
+        this.tip.showPopover()
+    }
+
+    hide() {
+        clearTimeout(this._timer)
+        this._anchor?.style.removeProperty("anchor-name")
+        this._anchor = null
+        if (this.isOpen) this.tip.hidePopover()
+    }
+
+    handleMouseOver(event) {
+        const row = this.rowOf(event.target)
+        if (!row || row.contains(event.relatedTarget)) return
+        this.hide()
+        this._timer = setTimeout(() => this.show(row), this._delay)
+    }
+
+    handleMouseOut(event) {
+        const row = this.rowOf(event.target)
+        if (!row || row.contains(event.relatedTarget)) return
+        this.hide()
+    }
+
+    handleFocusIn(event) {
+        const row = this.rowOf(event.target)
+        if (!row || !event.target.matches(":focus-visible")) return
+        this.show(row)
+    }
+
+    handleFocusOut() {
+        this.hide()
+    }
+
+    // Filtering moves rows away from under the pointer without a mouseout
+    handleInput() {
         this.hide()
     }
 }
