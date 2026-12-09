@@ -237,6 +237,14 @@ selector.settings = {
 MultiSelector.defaultSettings.labels.all = "Alle items"
 ```
 
+## Tests
+
+```sh
+npm test
+```
+
+Runs the test pages in `test/` in headless Chrome, without dependencies (Node 22 or later and a local Chrome; set `CHROME` to its path if it is not found). A page can also be opened in a browser directly; the results are printed in the page and the console.
+
 ## Alternatives
 
 - [BVSelect](https://bmsvieira.github.io/BVSelect-VanillaJS/)
