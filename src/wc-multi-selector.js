@@ -663,6 +663,8 @@ class MultiSelector extends HTMLElement {
         this.internals_ = this.attachInternals()
         this.attachShadow({ mode: "open" })
         this._data = null
+        this._version = 0           // counts every change of the data: a load whose result is not the last change is dropped
+        this._loading = null        // the last load (loaded)
 
         this.renderer = new Renderer(this)
         this.dataHandler = new DataHandler(this)
@@ -703,7 +705,10 @@ class MultiSelector extends HTMLElement {
         this.observer.observe(this, { childList: true })
         this.mediaQuery.addEventListener("change", this.handleMediaQueryChange)
 
-        this.data = await this.dataHandler.getData()
+        // Only the first connect loads, and only when nothing set the data or started a load (src) before.
+        // A later connect (a move) keeps the data and the selection
+        if (this._version === 0) this.load()
+        await this.loaded()
 
         this._isReady = true
         for (const [property, value] of this._pendingAttributes) {
@@ -730,12 +735,37 @@ class MultiSelector extends HTMLElement {
     }
 
     // The options in the light DOM changed
-    async handleChildrenChange() {
-        this.data = await this.dataHandler.getData()
+    handleChildrenChange() {
+        this.load()
+    }
+
+    // Loads the data from src or the light DOM. The last change of the data wins: when data is set or
+    // another load starts while this one runs, its result is dropped
+    load() {
+        const version = ++this._version
+        this._loading = this.dataHandler.getData().then(data => {
+            if (version === this._version) this.data = data
+        })
+        return this._loading
+    }
+
+    // Resolves when the last load has finished, also when another one started meanwhile
+    async loaded() {
+        let loading
+        while (loading !== this._loading) {
+            loading = this._loading
+            await loading
+        }
     }
 
     attributeChangedCallback(property, oldValue, newValue) {
         if (oldValue === newValue) return
+
+        // A new src loads, also before the first connect (which then waits for it); a removed src keeps the data
+        if (property === "src") {
+            if (newValue !== null) this.load()
+            return
+        }
 
         if (!this._isReady) {
             this._pendingAttributes.set(property, newValue)
@@ -959,6 +989,7 @@ class MultiSelector extends HTMLElement {
     }
 
     set data(newValue) {
+        this._version++
         let processedData = newValue
 
         if (!processedData || processedData.length === 0) {

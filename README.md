@@ -86,7 +86,7 @@ The component automatically converts simpler formats:
 
 | Attribute     | Type              | Description |
 |---------------|-------------------|-------------|
-| `src`         | string            | URL to JSON data source |
+| `src`         | string            | URL to JSON data source; setting or changing it loads the data, removing it keeps the data |
 | `name`        | string            | Form field name |
 | `placeholder` | string            | Text shown when no selections made |
 | `disabled`    | boolean           | Disable the component |
@@ -96,10 +96,12 @@ The component automatically converts simpler formats:
 
 | Property         | Type   | Description |
 |------------------|--------|-------------|
-| `data`           | Array  | Get/set the options data |
+| `data`           | Array  | Get/set the options data; also before the element is connected |
 | `selectedValues` | Array  | Array of currently selected values; setting it replaces the selection of the options (groups follow) without firing `change` |
 | `selectedLabels` | Array  | Array of currently selected labels |
 | `settings`       | Object | Component configuration options |
+
+The options come from one of three sources: the `data` property, the `src` attribute or `<option>` / `<optgroup>` children. The last change wins: setting `data`, changing `src` or changing the children replaces the options, and a load that is overtaken by a later change is dropped. The element loads from `src` or its children only on its first connect, when nothing has set the data before; moving it in the document keeps the options and the selection.
 
 ### Methods
 
@@ -107,6 +109,7 @@ The component automatically converts simpler formats:
 |--------------------------|------------|-------------|
 | `addSelectedValues()`    | ...values  | Add values to selection |
 | `removeSelectedValues()` | ...values  | Remove values from selection |
+| `loaded()`               |            | Promise that resolves when the last load (from `src` or the children) has finished |
 
 ### Events
 
