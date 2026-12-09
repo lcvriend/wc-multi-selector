@@ -677,9 +677,32 @@ class MultiSelector extends HTMLElement {
         this.handleExternalScroll = this.handleExternalScroll.bind(this)
         this.handleMediaQueryChange = this.handleMediaQueryChange.bind(this)
         this.handleWheel = this.handleWheel.bind(this)
+        this.handleChildrenChange = this.handleChildrenChange.bind(this)
+
+        // Set up once: the shadow root and the element outlive every connect and re-render.
+        // Listeners on document, window and the media query are added on connect and removed on disconnect
+        this.addEventListener("wheel", this.handleWheel, {
+            passive: false,
+            capture: true
+        })
+        this.checkboxHandler.addListener()
+        this.searchHandler.addListener()
+        this.foldingHandler.addListener()
+        this.navigationHandler.addListener()
+        this.tooltipHandler.addListener()
+        this.labelTipHandler.addListener()
+        this.observer = new MutationObserver(this.handleChildrenChange)
+        this.mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
     }
 
+    // Runs on every connect, also after a move: everything it adds, disconnectedCallback removes.
+    // Listeners first, before the await: the element can be disconnected again while it loads
     async connectedCallback() {
+        this.searchHandler.addDocumentListener()
+        this.foldingHandler.addDocumentListener()
+        this.observer.observe(this, { childList: true })
+        this.mediaQuery.addEventListener("change", this.handleMediaQueryChange)
+
         this.data = await this.dataHandler.getData()
 
         this._isReady = true
@@ -691,41 +714,24 @@ class MultiSelector extends HTMLElement {
         // participate in form
         this.internals_.setFormValue(this.selectedValues)
 
-        this.getElement("dropdown").addEventListener("toggle", this.handlePopoverToggle)
-        this.addEventListener("wheel", this.handleWheel, {
-            passive: false,
-            capture: true
-        })
-        this.checkboxHandler.addListener()
-        this.searchHandler.addListener()
-        this.foldingHandler.addListener()
-        this.navigationHandler.addListener()
-        this.tooltipHandler.addListener()
-        this.labelTipHandler.addListener()
-
         if (this.hasAttribute("disabled")) {
             this.getElement("trigger").disabled = true
         }
 
-        // observe mutations
-        let observer = new MutationObserver(async () => {
-            this.data = await this.dataHandler.getData()
-        })
-        observer.observe(this, { childList: true })
-
-        this.mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
-        this.mediaQuery.addEventListener("change", this.handleMediaQueryChange)
         this.handleMediaQueryChange()
     }
 
     disconnectedCallback() {
-        this.getElement("dropdown")?.removeEventListener("toggle", this.handlePopoverToggle)
-        document.removeEventListener("keydown", this.foldingHandler.handleKeyUp)
-        document.removeEventListener("keydown", this.searchHandler.handleKeyManageFilter)
-        this.removeEventListener("wheel", this.handleWheel, {
-            capture: true
-        })
+        this.searchHandler.removeDocumentListener()
+        this.foldingHandler.removeDocumentListener()
+        this.observer.disconnect()
+        this.mediaQuery.removeEventListener("change", this.handleMediaQueryChange)
         window.removeEventListener("scroll", this.handleExternalScroll, true)
+    }
+
+    // The options in the light DOM changed
+    async handleChildrenChange() {
+        this.data = await this.dataHandler.getData()
     }
 
     attributeChangedCallback(property, oldValue, newValue) {
@@ -1424,10 +1430,19 @@ class SearchHandler {
         return this.ms.getElement("toggle-values-only")
     }
 
+    // Once, from the constructor
     addListener() {
         this.ms.shadowRoot.addEventListener("keyup", this.handleKeyUp)
         this.ms.shadowRoot.addEventListener("click", this.handleClick)
+    }
+
+    // On connect and disconnect
+    addDocumentListener() {
         document.addEventListener("keydown", this.handleKeyManageFilter)
+    }
+
+    removeDocumentListener() {
+        document.removeEventListener("keydown", this.handleKeyManageFilter)
     }
 
     handleClick(event) {
@@ -1585,14 +1600,18 @@ class CheckboxHandler extends EventTarget {
         this.handleCheckboxChange = this.handleCheckboxChange.bind(this)
         this.setAllGroupStates = this.setAllGroupStates.bind(this)
         this.renderSelected = () => this.ms.renderer.renderSelected()
+        this.handleChange = this.handleChange.bind(this)
     }
 
+    // Once, from the constructor
     addListener() {
-        this.ms.shadowRoot.addEventListener("change", (event) => {
-            this.handleCheckboxChange(event)
-            this.setAllGroupStates()
-            this.renderSelected()
-        })
+        this.ms.shadowRoot.addEventListener("change", this.handleChange)
+    }
+
+    handleChange(event) {
+        this.handleCheckboxChange(event)
+        this.setAllGroupStates()
+        this.renderSelected()
     }
 
     handleCheckboxChange(event) {
@@ -1672,9 +1691,18 @@ class FoldingHandler {
         return this.ms.getElement("options-container")
     }
 
+    // Once, from the constructor
     addListener() {
         this.ms.shadowRoot.addEventListener("click", this.handleClick)
+    }
+
+    // On connect and disconnect
+    addDocumentListener() {
         document.addEventListener("keyup", this.handleKeyUp)
+    }
+
+    removeDocumentListener() {
+        document.removeEventListener("keyup", this.handleKeyUp)
     }
 
     handleKeyUp(event) {
@@ -1783,8 +1811,9 @@ class NavigationHandler {
         return this.ms.getElement("searchbox")
     }
 
+    // Once, from the constructor
     addListener() {
-        this.ms.shadowRoot.addEventListener("keydown", event => this.handleKeyDown(event))
+        this.ms.shadowRoot.addEventListener("keydown", this.handleKeyDown)
     }
 
     handleKeyDown(event) {
@@ -2000,6 +2029,7 @@ class TooltipHandler {
         return this.tooltip?.matches(":popover-open")
     }
 
+    // Once, from the constructor
     addListener() {
         this.ms.shadowRoot.addEventListener("mouseover", this.handleMouseOver)
         this.ms.shadowRoot.addEventListener("mouseout", this.handleMouseOut)
@@ -2052,6 +2082,7 @@ class LabelTipHandler {
         return this.tip?.matches(":popover-open")
     }
 
+    // Once, from the constructor
     addListener() {
         this.ms.shadowRoot.addEventListener("mouseover", this.handleMouseOver)
         this.ms.shadowRoot.addEventListener("mouseout", this.handleMouseOut)
