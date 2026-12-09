@@ -731,7 +731,11 @@ class MultiSelector extends HTMLElement {
         this.foldingHandler.removeDocumentListener()
         this.observer.disconnect()
         this.mediaQuery.removeEventListener("change", this.handleMediaQueryChange)
-        window.removeEventListener("scroll", this.handleExternalScroll, true)
+        // Popovers close without a toggle event when they leave the document, and cannot be shown
+        // while disconnected: close the dropdown's state and cancel the tooltips' pending timers
+        if (this.hasAttribute("open")) this.onClose()
+        this.tooltipHandler.hide()
+        this.labelTipHandler.hide()
     }
 
     // The options in the light DOM changed
@@ -1063,7 +1067,11 @@ class MultiSelector extends HTMLElement {
     }
 
     // MARK: ...focus
+    // The dropdown closed: by the user, or because the element left the document (no toggle event then)
     onClose() {
+        this.removeAttribute("open")
+        this.labelTipHandler.hide()
+        window.removeEventListener("scroll", this.handleExternalScroll, true)
         this.internals_.setFormValue(JSON.stringify(this.selectedValues))
     }
 
@@ -1075,9 +1083,6 @@ class MultiSelector extends HTMLElement {
             window.addEventListener("scroll", this.handleExternalScroll, true)
             this.dispatchEvent(new Event('ms-open', { bubbles: true, composed: true }))
         } else {
-            this.removeAttribute("open")
-            this.labelTipHandler.hide()
-            window.removeEventListener("scroll", this.handleExternalScroll, true)
             this.onClose()
         }
     }
