@@ -131,6 +131,9 @@ The options come from one of three sources: the `data` property, the `src` attri
 - `Ctrl` + `[` - Fold all groups
 - `Ctrl` + `]` - Unfold all groups
 
+### Keys and the host page
+Keys that edit the text in the searchbox (characters, `Backspace`, `Delete`, and IME composition) do not propagate out of the element. Outside the shadow root the event's target is the element itself, not the input, so a page's shortcut handler that skips keys typed into inputs (as notebooks and editors do) could not tell that the user is typing. `Ctrl`/`Cmd` shortcuts and navigation keys the element does not handle still propagate.
+
 ## Styling
 
 ### CSS Custom Properties

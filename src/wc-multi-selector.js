@@ -1853,6 +1853,13 @@ class NavigationHandler {
     }
 
     handleKeyDown(event) {
+        // text editing in the searchbox stays inside: outside the shadow root the target is
+        // the host, so host shortcut handlers cannot tell that the user is typing
+        if (event.target === this.searchbox && this.isTextEditKey(event)) {
+            event.stopPropagation()
+            return
+        }
+
         const keys = [
             "ArrowUp", "ArrowDown",
             "ArrowLeft", "ArrowRight",
@@ -2028,6 +2035,15 @@ class NavigationHandler {
             event.stopPropagation() // prevent dropdown close, allow details toggle
             return
         }
+    }
+
+    // A key the searchbox consumes: a character, Backspace or Delete, or IME composition;
+    // not a Ctrl/Cmd shortcut (AltGr reports Ctrl and Alt, but types a character)
+    isTextEditKey(event) {
+        if (event.isComposing) return true
+        const edits = event.key.length === 1 || ["Backspace", "Delete"].includes(event.key)
+        const shortcut = (event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph")
+        return edits && !shortcut
     }
 
     shouldAllowNavigation(event) {
